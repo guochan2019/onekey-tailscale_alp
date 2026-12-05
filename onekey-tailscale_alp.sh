@@ -28,7 +28,15 @@ RED='\033[0;31m'
 NC='\033[0m'
 info()  { echo -e "${GREEN}[INFO]${NC} $1"; }
 warn()  { echo -e "${YELLOW}[WARN]${NC} $1"; }
-err()   { echo -e "${RED}[ERROR]${NC} $1"; exit 1; }
+err()   { [ -n "${_WORKDIR:-}" ] && rm -rf -- "$_WORKDIR" 2>/dev/null || true; echo -e "${RED}[ERROR]${NC} $1"; exit 1; }
+
+# 下载 40MB + 解压 69MB + 备份 75MB ≈ 184MB；留余量按 200MB 判定，空间不足时提前退出
+require_space() {
+  AVAIL_MB=$(df -Pm /usr/local/bin 2>/dev/null | awk 'NR==2 {print $4}')
+  if [ -n "$AVAIL_MB" ] && [ "$AVAIL_MB" -lt 200 ]; then
+    err "磁盘空间不足：可用 ${AVAIL_MB}MB，至少需要 200MB（可先清理 /usr/local/bin/*.bak.* 旧备份）"
+  fi
+}
 
 # ---------- 检测 root ----------
 if [ "$(id -u)" -ne 0 ]; then
@@ -79,8 +87,8 @@ install_binaries() {
   VER="$1"
   ARCH="$2"
   info "  下载 Tailscale ${VER} (${ARCH}, 官方静态二进制)..."
-  TMPDIR=$(mktemp -d)
-  cd "$TMPDIR"
+  _WORKDIR=$(mktemp -d)
+  cd "$_WORKDIR"
   wget -q "https://pkgs.tailscale.com/stable/tailscale_${VER}_${ARCH}.tgz" -O ts.tgz \
     || err "下载失败: https://pkgs.tailscale.com/stable/tailscale_${VER}_${ARCH}.tgz"
   tar xzf ts.tgz
@@ -91,7 +99,9 @@ install_binaries() {
     || err "tgz 内容不完整 (缺 tailscale/tailscaled)"
   install -m 755 "${EXTRACT_DIR}/tailscale" "$BIN_TS"
   install -m 755 "${EXTRACT_DIR}/tailscaled" "$BIN_TSD"
-  rm -rf "$TMPDIR"
+  cd /
+  rm -rf "$_WORKDIR"
+  _WORKDIR=""
 }
 
 # ---------- 卸载 ----------
@@ -157,6 +167,7 @@ do_install() {
   TS_ARCH="$2"
 
   ensure_deps
+  require_space
   info "=== 1/4 下载并安装 Tailscale ${TS_VER} ==="
   install_binaries "$TS_VER" "$TS_ARCH"
   info "  ✓ tailscale/tailscaled 已安装到 /usr/local/bin"
@@ -259,6 +270,7 @@ do_upgrade() {
 
   ensure_deps
   info "=== 升级 Tailscale: ${CURRENT_VER} → ${TS_VER} ==="
+  require_space
   # 备份旧二进制
   cat "$BIN_TS" > "${BIN_TS}.bak.$(date +%Y%m%d_%H%M%S)" 2>/dev/null || true
   cat "$BIN_TSD" > "${BIN_TSD}.bak.$(date +%Y%m%d_%H%M%S)" 2>/dev/null || true

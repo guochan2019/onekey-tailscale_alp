@@ -170,3 +170,23 @@ tailscale up
 - 升级前备份 `/usr/local/bin/tailscale{,.bak.*}` 与 `tailscaled{,.bak.*}`
 - **只保留最近 2 份**，升级后自动清理更早的（`ls -1t ... | tail -n +3 | xargs rm -f`）
 - 背景：50.3 小盘 LXC（973M）7 次升级累积 14 份备份约 527M，根分区一度到 87%；清理后 43%
+
+## 拉取脚本注意（gh-proxy 缓存）
+
+`gh-proxy.com` 会缓存 raw 内容，刚发布的改动可能拿到旧版（0 处新代码）。
+
+去缓存写法（二选一）：
+
+```sh
+# 1) query 穿透缓存
+sh <(wget -qO- "https://gh-proxy.com/https://raw.githubusercontent.com/guochan2019/onekey-tailscale_alp/main/onekey-tailscale_alp.sh?v=$(date +%s)")
+
+# 2) jsDelivr 固定 commit（内容不可变，推荐）
+sh <(wget -qO- https://cdn.jsdelivr.net/gh/guochan2019/onekey-tailscale_alp@<commit>/onekey-tailscale_alp.sh)
+```
+
+## 小盘保护（2026-12-06）
+
+- 升级前检查 `/usr/local/bin` 所在分区可用空间，**低于 200MB 直接退出**（下载 40MB + 解压 69MB + 备份 75MB ≈ 184MB，留余量）
+- 下载解压使用 `_WORKDIR`，成功或失败都会清理，避免残留占满小盘
+- 案例：66.3（973M 盘）升级时空间不足，`/tmp` 残留 108M，根分区到 100% 且升级未完成
