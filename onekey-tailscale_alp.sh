@@ -263,11 +263,14 @@ do_upgrade() {
   cat "$BIN_TS" > "${BIN_TS}.bak.$(date +%Y%m%d_%H%M%S)" 2>/dev/null || true
   cat "$BIN_TSD" > "${BIN_TSD}.bak.$(date +%Y%m%d_%H%M%S)" 2>/dev/null || true
   install_binaries "$TS_VER" "$TS_ARCH"
+  # 只保留最近 2 份备份，避免小盘 LXC 被历史备份撑满
+  ls -1t "${BIN_TS}".bak.* 2>/dev/null | tail -n +3 | xargs rm -f 2>/dev/null || true
+  ls -1t "${BIN_TSD}".bak.* 2>/dev/null | tail -n +3 | xargs rm -f 2>/dev/null || true
   if rc-service tailscaled status >/dev/null 2>&1; then
     rc-service tailscaled restart
     info "  ✓ tailscaled 服务已重启"
   fi
-  info "  ✓ 已升级到 ${TS_VER} (备份: /usr/local/bin/tailscale*.bak.*)"
+  info "  ✓ 已升级到 ${TS_VER}（备份保留最近 2 份: /usr/local/bin/tailscale*.bak.*）"
 }
 
 # ---------- 菜单 ----------

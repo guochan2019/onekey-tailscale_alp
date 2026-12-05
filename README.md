@@ -164,3 +164,9 @@ tailscale up
 ## 许可证
 
 本项目基于 [GPL-3.0](LICENSE) 协议。
+
+## 备份保留策略（2026-12-06）
+
+- 升级前备份 `/usr/local/bin/tailscale{,.bak.*}` 与 `tailscaled{,.bak.*}`
+- **只保留最近 2 份**，升级后自动清理更早的（`ls -1t ... | tail -n +3 | xargs rm -f`）
+- 背景：50.3 小盘 LXC（973M）7 次升级累积 14 份备份约 527M，根分区一度到 87%；清理后 43%
